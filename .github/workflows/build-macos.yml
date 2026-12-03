@@ -18,7 +18,9 @@ permissions:
 jobs:
   build:
     name: macOS - ${{ inputs.architecture }}
-    runs-on: ${{ inputs.architecture == 'arm64' && 'macos-15' || 'macos-15-intel' }}
+    # Use Intel-hosted macOS to avoid the ARM64 hosted-runner capacity queue.
+    # BUILD_ARCH still selects the output binary architecture, including native arm64.
+    runs-on: macos-15-intel
     timeout-minutes: 30
     env:
       BUILD_ARCH: ${{ inputs.architecture }}
@@ -46,7 +48,7 @@ jobs:
           from pathlib import Path
           root = Path(sys.argv[1])
           files = ["CMakeLists.txt", "MotorControl.cpp", "Rs485.cpp", "Rs485.h",
-                   "Turntable.cpp", "Turntable.h", "MotorControl.qrc"]
+                   "Turntable.cpp", "Turntable.h", "RoundXlsxRecorder.h", "MotorControl.qrc"]
           for name in files:
               try:
                   text = (root / name).read_bytes().decode("utf-8-sig")
@@ -65,6 +67,12 @@ jobs:
           target: desktop
           arch: clang_64
           modules: qtserialport
+
+      - name: Verify Qt target architecture
+        run: |
+          for framework in QtCore QtGui QtWidgets QtSerialPort; do
+            lipo "$QT_ROOT_DIR/lib/${framework}.framework/${framework}" -verify_arch "$BUILD_ARCH"
+          done
 
       - name: Configure
         run: |
